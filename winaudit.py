@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Audit Windows à distance via RPC : SERVICES (MS-SCMR) et/ou TÂCHES PLANIFIÉES
-(MS-TSCH) sur une liste de serveurs. Fusion de svcenum.py + taskenum.py.
+(MS-TSCH) sur une liste de serveurs.
 
 Identifie les services / tâches s'exécutant sous un compte de DOMAINE ou un compte
 LOCAL (hors comptes système / groupes intégrés), et qualifie le privilège du compte :

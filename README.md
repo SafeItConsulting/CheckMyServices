@@ -18,30 +18,19 @@ Sorties : **console**, **CSV** et **rapport HTML interactif**.
 
 ## Les scripts
 
-### Tout-en-un — recommandé
-
-| Fichier | Cible | Plateforme | Énumération |
+| Fichier | Plateforme | Énumération | AD |
 |---|---|---|---|
-| `winaudit.py` | **Services + tâches** | Linux / Windows (Python) | impacket : MS-SCMR (`svcctl`) + MS-TSCH (`atsvc`) |
-| `winaudit.ps1` | **Services + tâches** | Windows (PowerShell 5.1+) | CIM : `Win32_Service` + `Get-ScheduledTask` |
+| `winaudit.py` | Linux / Windows (Python) | impacket : MS-SCMR (`svcctl`) + MS-TSCH (`atsvc`) | LDAP impacket |
+| `winaudit.ps1` | Windows (PowerShell 5.1+) | CIM : `Win32_Service` + `Get-ScheduledTask` | LDAP .NET (ADSI) |
 
 `winaudit` fait tout en une passe : par défaut il audite **services ET tâches**, et
 produit un **rapport HTML interactif** (boutons *Tout / Services / Tâches*, recherche
-live, filtre *privilégiés uniquement*). On restreint la portée avec
-`--service-only` / `--task-only` (PowerShell : `-ServiceOnly` / `-TaskOnly`).
+live, filtre *privilégiés uniquement*). Pour ne cibler qu'un fournisseur, on restreint
+la portée avec `--service-only` / `--task-only` (PowerShell : `-ServiceOnly` / `-TaskOnly`).
 
-### Scripts par cible (séparés, optionnels)
-
-| Fichier | Cible | Plateforme | Énumération | AD |
-|---|---|---|---|---|
-| `svcenum.py` | Services | Linux / Windows (Python) | RPC SMB via **impacket** (MS-SCMR) | LDAP impacket |
-| `svcenum.ps1` | Services | Windows (PowerShell 5.1+) | **WMI/CIM** `Win32_Service` (DCOM) | LDAP .NET (ADSI) |
-| `taskenum.py` | Tâches planifiées | Linux / Windows (Python) | RPC via **impacket** (MS-TSCH, pipe `atsvc`) | LDAP impacket |
-| `taskenum.ps1` | Tâches planifiées | Windows (PowerShell 5.1+) | **`Get-ScheduledTask`** (CIM) | LDAP .NET (ADSI) |
-
-> Tous les scripts partagent la même logique de classification, la même détection
+> Les deux versions partagent la même logique de classification, la même détection
 > admin local / admin de domaine, les mêmes **3 modes de ciblage** et les mêmes
-> options d'authentification. `winaudit` est la fusion de `svcenum` + `taskenum`.
+> options d'authentification.
 
 ---
 
@@ -74,7 +63,77 @@ repli par nom (FR + EN) si nécessaire.
 
 ---
 
-## Modes de ciblage (communs à tous les scripts)
+## Protocole
+
+Toutes les requêtes sont en **lecture seule** : rien n'est créé ni modifié sur les cibles
+(aucun service, aucune tâche, aucun groupe) et rien n'y est déployé (pas d'agent, pas de
+service temporaire façon PsExec).
+
+### Python — `winaudit.py` (impacket)
+
+Tout passe par du **MS-RPC sur canaux nommés SMB** (`ncacn_np`, TCP 445) vers chaque
+cible, plus du **LDAP** vers un contrôleur de domaine.
+
+| Besoin | Protocole | Canal / port | Appels principaux |
+|---|---|---|---|
+| Services | MS-SCMR | `\pipe\svcctl` — SMB 445 | `ROpenSCManagerW` (CONNECT + ENUMERATE_SERVICE), `REnumServicesStatusW`, `RQueryServiceConfigW` |
+| Tâches planifiées | MS-TSCH | `\pipe\atsvc` — SMB 445 | `SchRpcEnumFolders`, `SchRpcEnumTasks`, `SchRpcRetrieveTask` (XML de la tâche), `SchRpcGetTaskInfo` |
+| Admins locaux | MS-SAMR | `\pipe\samr` — SMB 445 | `SamrConnect`, `SamrOpenAlias` (RID 544), `SamrGetMembersInAlias` |
+| SID → nom | MS-LSAT | `\pipe\lsarpc` — SMB 445 | `LsarOpenPolicy2`, `LsarLookupSids` (membres du groupe local, comptes des tâches) |
+| Admin de domaine, `--from-domain` | LDAP | TCP 389 vers `--dc-ip` (défaut : le domaine) | recherche `memberOf` récursive, liste des objets `computer` |
+
+**Authentification** : NTLM (mot de passe ou hash, Pass-the-Hash) ou Kerberos avec `-k`
+(mot de passe, hash ou clé AES ; KDC = `--dc-ip`). Les mêmes identifiants servent pour
+SMB et pour LDAP.
+
+### PowerShell — `winaudit.ps1` (CIM/WMI)
+
+Une **session CIM** est ouverte par hôte ; son transport dépend de `-Protocol` :
+
+| `-Protocol` | Transport | Ports |
+|---|---|---|
+| `Dcom` (défaut) | DCOM / MS-RPC | TCP 135 (mappeur de points de terminaison) + ports RPC dynamiques (49152-65535 par défaut) |
+| `Wsman` | WinRM (WS-Management sur HTTP, flux chiffré par Negotiate) | TCP 5985 |
+
+Requêtes passées dans cette session :
+
+| Besoin | Classe / commande | Espace de noms WMI |
+|---|---|---|
+| Services | `Win32_Service` | `root\cimv2` |
+| Tâches planifiées | `Get-ScheduledTask -CimSession` (classe `MSFT_ScheduledTask`) | `root\Microsoft\Windows\TaskScheduler` |
+| Admins locaux | `Win32_Group` (SID `S-1-5-32-544`) + association vers `Win32_Account` | `root\cimv2` |
+
+Hors session CIM :
+
+- **SID → nom** (comptes des tâches renvoyés sous forme de SID) : résolu **sur le poste
+  d'audit** (`SecurityIdentifier.Translate`, LSA locale), pas sur la cible. Le SID d'un
+  compte local de la cible reste donc affiché tel quel.
+- **AD** : `System.DirectoryServices` (ADSI) en LDAP, TCP 389 vers `-DcIp` (défaut : le
+  domaine).
+
+**Authentification** : Negotiate (Kerberos, repli NTLM) avec l'identité de la session
+courante, ou `-Username` / `-Password`.
+
+> Avec `-Protocol Wsman`, cibler une **adresse IP** empêche Kerberos : le client WinRM
+> exige alors que la cible figure dans `TrustedHosts`. Le fournisseur WMI des tâches
+> planifiées (`MSFT_ScheduledTask`) n'existe qu'à partir de Windows 8 / Server 2012.
+
+### Flux réseau à autoriser depuis le poste d'audit
+
+| Destination | Port | `winaudit.py` | `winaudit.ps1` |
+|---|---|---|---|
+| Cibles | TCP 445 (SMB) | ✔ | — |
+| Cibles | TCP 135 + RPC dynamiques | — | ✔ avec `-Protocol Dcom` |
+| Cibles | TCP 5985 (WinRM) | — | ✔ avec `-Protocol Wsman` |
+| DC | TCP 389 (LDAP) | ✔ sauf `--no-ldap` (toujours requis avec `--from-domain`) | ✔ sauf `-NoLdap` (toujours requis avec `-FromDomain`) |
+| DC | TCP/UDP 88 (Kerberos) | avec `-k` | quand Kerberos est négocié |
+| Serveur DNS | TCP/UDP 53 | résolution des noms d'hôtes | résolution des noms d'hôtes |
+
+LDAPS (TCP 636) n'est pas utilisé.
+
+---
+
+## Modes de ciblage
 
 Trois modes **mutuellement exclusifs** :
 
@@ -93,7 +152,7 @@ Options du mode domaine :
 
 ---
 
-## Tout-en-un — `winaudit.py` / `winaudit.ps1`
+## Portée, rapport & utilisation
 
 ### Portée (défaut = les deux)
 
@@ -116,6 +175,10 @@ conservée et un **avertissement** est remonté (console + rapport).
 
 Tout est en HTML/CSS/JS pur (aucune dépendance, aucun CDN) : le rapport s'ouvre
 directement depuis le système de fichiers.
+
+Exemple de rapport (données fictives) — version interactive : [`Sample.html`](Sample.html)
+
+![Exemple de rapport HTML winaudit : services et tâches planifiées sous compte de domaine ou local](docs/sample.png)
 
 ### Utilisation
 
@@ -145,7 +208,7 @@ python winaudit.py -u USER -p PASS -d corp.local --from-domain --servers-only -o
 
 ## Options & paramètres
 
-### Python (`winaudit.py`, `svcenum.py`, `taskenum.py`)
+### Python (`winaudit.py`)
 
 | Option | Description |
 |---|---|
@@ -157,7 +220,7 @@ python winaudit.py -u USER -p PASS -d corp.local --from-domain --servers-only -o
 | `-d, --domain` | Domaine (ex : `corp.local`) |
 | `--dc-ip` | IP/host d'un DC pour les requêtes LDAP (défaut : le domaine) |
 | `-t / -L / --from-domain` | Mode de ciblage (voir ci-dessus) |
-| `--service-only` / `--task-only` | Portée (`winaudit` uniquement) |
+| `--service-only` / `--task-only` | Portée (défaut : services et tâches) |
 | `--servers-only`, `--include-disabled` | Filtres du mode domaine |
 | `-o, --output` | Fichier CSV de sortie |
 | `--html` | Fichier HTML de sortie |
@@ -167,7 +230,7 @@ python winaudit.py -u USER -p PASS -d corp.local --from-domain --servers-only -o
 
 **Prérequis** : `pip install impacket`.
 
-### PowerShell (`winaudit.ps1`, `svcenum.ps1`, `taskenum.ps1`)
+### PowerShell (`winaudit.ps1`)
 
 | Paramètre | Description |
 |---|---|
@@ -176,7 +239,7 @@ python winaudit.py -u USER -p PASS -d corp.local --from-domain --servers-only -o
 | `-Domain` | Domaine (ex : `corp.local`) |
 | `-DcIp` | IP/host d'un DC pour LDAP (défaut : le domaine) |
 | `-Target / -List / -FromDomain` | Mode de ciblage |
-| `-ServiceOnly` / `-TaskOnly` | Portée (`winaudit` uniquement) |
+| `-ServiceOnly` / `-TaskOnly` | Portée (défaut : services et tâches) |
 | `-ServersOnly`, `-IncludeDisabled` | Filtres du mode domaine |
 | `-Output` | Fichier CSV de sortie |
 | `-Html` | Fichier HTML de sortie |
@@ -208,24 +271,16 @@ En plus des colonnes communes, les résultats de tâches indiquent :
 > admin local). Si ce compte est en plus privilégié (`✗`/`✘`), c'est un vecteur
 > d'élévation / latéralisation classique.
 
-Les scripts dédiés `taskenum.py` / `taskenum.ps1` produisent exactement le même
-résultat que `winaudit ... --task-only`.
-
 ---
 
 ## Colonnes du CSV
 
-**`winaudit` (unifié)** — la colonne `kind` vaut `service` ou `task` :
+Un seul format, la colonne `kind` vaut `service` ou `task` :
 
 `kind, host, path, name, label, state, account, account_type, logon_type, run_level, local_admin, domain_admin, detail`
 
 (pour un service : `label` = nom d'affichage, `detail` = chemin du binaire ;
 pour une tâche : `label` = dossier, `detail` = action.)
-
-**Scripts séparés** :
-
-- `svcenum` : `host, service, display_name, state, account, account_type, local_admin, domain_admin, binary_path`
-- `taskenum` : `host, task, name, state, account, account_type, logon_type, run_level, local_admin, domain_admin, action`
 
 ---
 

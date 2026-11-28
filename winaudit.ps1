@@ -1,7 +1,6 @@
 ﻿<#
 .SYNOPSIS
     Audit Windows à distance (CIM/WMI) : SERVICES et/ou TÂCHES PLANIFIÉES.
-    Fusion PowerShell de svcenum.ps1 + taskenum.ps1.
 
 .DESCRIPTION
     Identifie les services (Win32_Service) et les tâches planifiées

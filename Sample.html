@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<title>Audit Windows — services &amp; tâches planifiées</title>
+<style>
+  body { font-family: Segoe UI, Arial, sans-serif; margin: 24px; color: #1b1f23; background:#f6f8fa; }
+  h1 { font-size: 20px; }
+  .meta { color:#555; font-size: 13px; margin-bottom: 16px; }
+  .cards { display:flex; gap:12px; flex-wrap:wrap; margin: 12px 0 16px; }
+  .card { background:#fff; border:1px solid #e1e4e8; border-radius:8px; padding:10px 16px; }
+  .card .n { font-size:22px; font-weight:700; }
+  .card .l { font-size:12px; color:#666; }
+  .controls { display:flex; gap:14px; align-items:center; flex-wrap:wrap; margin:8px 0 14px; }
+  .btns { display:inline-flex; border:1px solid #d0d7de; border-radius:8px; overflow:hidden; }
+  .fbtn { border:0; background:#fff; padding:7px 14px; font-size:13px; cursor:pointer; color:#24292e; border-right:1px solid #d0d7de; }
+  .fbtn:last-child { border-right:0; }
+  .fbtn.active { background:#0969da; color:#fff; }
+  .controls input[type=text] { padding:7px 10px; font-size:13px; border:1px solid #d0d7de; border-radius:8px; min-width:260px; }
+  .controls label { font-size:13px; color:#444; cursor:pointer; }
+  .controls .shown { font-size:12px; color:#666; margin-left:auto; }
+  table { border-collapse: collapse; width:100%; background:#fff; border:1px solid #e1e4e8; border-radius:8px; overflow:hidden; }
+  th, td { padding:8px 10px; text-align:left; border-bottom:1px solid #eee; font-size:13px; vertical-align:top; }
+  th { background:#24292e; color:#fff; position:sticky; top:0; cursor:default; }
+  td.ctr { text-align:center; }
+  .svc { font-weight:600; }
+  .disp { color:#777; font-size:11px; }
+  .mono { font-family: Consolas, monospace; word-break:break-all; }
+  .acc { font-family: Consolas, monospace; }
+  .badge { font-size:10px; padding:1px 6px; border-radius:10px; background:#eee; color:#555; }
+  .k-svc { background:#e7e9ec; color:#444; }
+  .k-task { background:#efe2ff; color:#6e40c9; }
+  .t-domain { background:#ddf4ff; color:#0969da; }
+  .t-local  { background:#eee; color:#555; }
+  .rl-high { background:#ffe1c2; color:#bc4c00; }
+  .rl-low  { background:#eee; color:#777; }
+  .cross { color:#bf8700; font-weight:700; font-size:16px; }
+  .cross-big { color:#cf222e; font-weight:900; font-size:24px; }
+  .unknown { color:#999; }
+  .row-la { background:#fff8e6; }
+  .row-da { background:#ffe9e6; }
+  .errors li { color:#cf222e; font-size:13px; }
+  .legend { margin-top:18px; font-size:12px; color:#444; }
+</style></head>
+<body>
+  <h1>Audit Windows — services &amp; tâches sous compte de domaine ou local</h1>
+  <div class="meta">Généré le 2026-06-30 16:39:03 &middot; 10 hôte(s) OK / 6 en erreur</div>
+  <div class="cards">
+    <div class="card"><div class="n">10</div><div class="l">services retenus</div></div>
+    <div class="card"><div class="n" style="color:#6e40c9">6</div><div class="l">tâches retenues</div></div>
+    <div class="card"><div class="n">12</div><div class="l">comptes de domaine</div></div>
+    <div class="card"><div class="n">4</div><div class="l">comptes locaux</div></div>
+    <div class="card"><div class="n" style="color:#bc4c00">4</div><div class="l">RunLevel élevé</div></div>
+    <div class="card"><div class="n" style="color:#bf8700">8</div><div class="l">admin local ✗</div></div>
+    <div class="card"><div class="n" style="color:#cf222e">5</div><div class="l">admin domaine ✘</div></div>
+  </div>
+  <div class="controls">
+    <div class="btns">
+      <button class="fbtn active" data-kind="all">Tout (16)</button>
+      <button class="fbtn" data-kind="service">Services (10)</button>
+      <button class="fbtn" data-kind="task">Tâches (6)</button>
+    </div>
+    <input type="text" id="search" placeholder="filtrer (machine, compte, action, chemin…)">
+    <label><input type="checkbox" id="privonly"> privilégiés uniquement (✗/✘)</label>
+    <span class="shown"><b id="shown">16</b> ligne(s) affichée(s)</span>
+  </div>
+  <table id="tbl">
+    <thead><tr>
+      <th>Type</th><th>Machine</th><th>Nom</th><th>État</th><th>Compte</th>
+      <th>Exécution</th><th>Détail</th><th>Admin local</th><th>Admin domaine</th>
+    </tr></thead>
+    <tbody>
+      <tr class="data row-da" data-kind="service" data-priv="1" data-text="service srv-backup.lab.internal veeambackupsvc veeam backup service lab\svc_veeam &quot;c:\program files\veeam\backup and replication\backup\veeam.backup.service.exe&quot;   running"><td><span class="badge k-svc">service</span></td><td>SRV-BACKUP.lab.internal</td><td><span class="svc">VeeamBackupSvc</span><br><span class="disp">Veeam Backup Service</span></td><td>RUNNING</td><td><span class="acc">LAB\svc_veeam</span> <span class="badge t-domain">domaine</span></td><td><span class="disp">—</span></td><td><span class="disp mono">&quot;C:\Program Files\Veeam\Backup and Replication\Backup\Veeam.Backup.Service.exe&quot;</span></td><td class="ctr"><span class="cross" title="Admin local">✗</span></td><td class="ctr"><span class="cross-big" title="Admin de domaine">✗</span></td></tr><tr class="data row-la" data-kind="service" data-priv="1" data-text="service srv-monitor.lab.internal exploitscripts tâches d’exploitation (scripts powershell) srv-monitor\exploit c:\tools\nssm\nssm.exe   running"><td><span class="badge k-svc">service</span></td><td>SRV-MONITOR.lab.internal</td><td><span class="svc">ExploitScripts</span><br><span class="disp">Tâches d’exploitation (scripts PowerShell)</span></td><td>RUNNING</td><td><span class="acc">SRV-MONITOR\exploit</span> <span class="badge t-local">local</span></td><td><span class="disp">—</span></td><td><span class="disp mono">C:\Tools\nssm\nssm.exe</span></td><td class="ctr"><span class="cross" title="Admin local">✗</span></td><td class="ctr"><span class="no"></span></td></tr><tr class="data" data-kind="service" data-priv="0" data-text="service srv-print01.lab.internal pcappserver papercut application server lab\svc_papercut &quot;c:\program files\papercut mf\server\bin\win\pc-app-service.exe&quot;   running"><td><span class="badge k-svc">service</span></td><td>SRV-PRINT01.lab.internal</td><td><span class="svc">PCAppServer</span><br><span class="disp">PaperCut Application Server</span></td><td>RUNNING</td><td><span class="acc">LAB\svc_papercut</span> <span class="badge t-domain">domaine</span></td><td><span class="disp">—</span></td><td><span class="disp mono">&quot;C:\Program Files\PaperCut MF\server\bin\win\pc-app-service.exe&quot;</span></td><td class="ctr"><span class="no"></span></td><td class="ctr"><span class="no"></span></td></tr><tr class="data row-la" data-kind="service" data-priv="1" data-text="service srv-sql01.lab.internal mssqlserver sql server (mssqlserver) lab\svc_sql &quot;c:\program files\microsoft sql server\mssql16.mssqlserver\mssql\binn\sqlservr.exe&quot; -smssqlserver   running"><td><span class="badge k-svc">service</span></td><td>SRV-SQL01.lab.internal</td><td><span class="svc">MSSQLSERVER</span><br><span class="disp">SQL Server (MSSQLSERVER)</span></td><td>RUNNING</td><td><span class="acc">LAB\svc_sql</span> <span class="badge t-domain">domaine</span></td><td><span class="disp">—</span></td><td><span class="disp mono">&quot;C:\Program Files\Microsoft SQL Server\MSSQL16.MSSQLSERVER\MSSQL\Binn\sqlservr.exe&quot; -sMSSQLSERVER</span></td><td class="ctr"><span class="cross" title="Admin local">✗</span></td><td class="ctr"><span class="no"></span></td></tr><tr class="data row-da" data-kind="service" data-priv="1" data-text="service srv-tools01.lab.internal adselfserviceplus manageengine adselfservice plus lab\svc_adssp &quot;c:\manageengine\adselfservice plus\bin\wrapper.exe&quot; -s &quot;c:\manageengine\adselfservice plus\conf\wrapper.conf&quot;   running"><td><span class="badge k-svc">service</span></td><td>SRV-TOOLS01.lab.internal</td><td><span class="svc">ADSelfServicePlus</span><br><span class="disp">ManageEngine ADSelfService Plus</span></td><td>RUNNING</td><td><span class="acc">LAB\svc_adssp</span> <span class="badge t-domain">domaine</span></td><td><span class="disp">—</span></td><td><span class="disp mono">&quot;C:\ManageEngine\ADSelfService Plus\bin\wrapper.exe&quot; -s &quot;C:\ManageEngine\ADSelfService Plus\conf\wrapper.conf&quot;</span></td><td class="ctr"><span class="unknown" title="indéterminé">?</span></td><td class="ctr"><span class="cross-big" title="Admin de domaine">✗</span></td></tr><tr class="data" data-kind="service" data-priv="0" data-text="service srv-web01.lab.internal tomcat9 apache tomcat 9.0 tomcat9 .\tomcat &quot;c:\program files\apache software foundation\tomcat 9.0\bin\tomcat9.exe&quot; //rs//tomcat9   running"><td><span class="badge k-svc">service</span></td><td>SRV-WEB01.lab.internal</td><td><span class="svc">Tomcat9</span><br><span class="disp">Apache Tomcat 9.0 Tomcat9</span></td><td>RUNNING</td><td><span class="acc">.\tomcat</span> <span class="badge t-local">local</span></td><td><span class="disp">—</span></td><td><span class="disp mono">&quot;C:\Program Files\Apache Software Foundation\Tomcat 9.0\bin\Tomcat9.exe&quot; //RS//Tomcat9</span></td><td class="ctr"><span class="no"></span></td><td class="ctr"><span class="no"></span></td></tr><tr class="data" data-kind="service" data-priv="0" data-text="service win-app.lab.internal fakeapp fakeapp lab\svc_gmsa-myapp$ &quot;c:\program files\fakeapp\fakeapp.exe&quot; --service   stopped"><td><span class="badge k-svc">service</span></td><td>WIN-APP.lab.internal</td><td><span class="svc">FakeApp</span><br><span class="disp">FakeApp</span></td><td>STOPPED</td><td><span class="acc">LAB\SVC_GMSA-MyApp$</span> <span class="badge t-domain">domaine</span></td><td><span class="disp">—</span></td><td><span class="disp mono">&quot;C:\Program Files\FakeApp\FakeApp.exe&quot; --service</span></td><td class="ctr"><span class="no"></span></td><td class="ctr"><span class="no"></span></td></tr><tr class="data row-da" data-kind="service" data-priv="1" data-text="service win-app.lab.internal spooler spouleur d’impression lab\administrateur c:\windows\system32\spoolsv.exe   stopped"><td><span class="badge k-svc">service</span></td><td>WIN-APP.lab.internal</td><td><span class="svc">Spooler</span><br><span class="disp">Spouleur d’impression</span></td><td>STOPPED</td><td><span class="acc">LAB\Administrateur</span> <span class="badge t-domain">domaine</span></td><td><span class="disp">—</span></td><td><span class="disp mono">C:\Windows\System32\spoolsv.exe</span></td><td class="ctr"><span class="no"></span></td><td class="ctr"><span class="cross-big" title="Admin de domaine">✗</span></td></tr><tr class="data" data-kind="service" data-priv="0" data-text="service win-dev01.lab.internal buildagent teamcity build agent buildagent c:\buildagent\launcher\bin\teamcityagentservice-windows-x86-32.exe -s c:\buildagent\launcher\conf\wrapper.conf   start_pending"><td><span class="badge k-svc">service</span></td><td>WIN-DEV01.lab.internal</td><td><span class="svc">BuildAgent</span><br><span class="disp">TeamCity Build Agent</span></td><td>START_PENDING</td><td><span class="acc">buildagent</span> <span class="badge t-local">local</span></td><td><span class="disp">—</span></td><td><span class="disp mono">C:\BuildAgent\launcher\bin\TeamCityAgentService-windows-x86-32.exe -s C:\BuildAgent\launcher\conf\wrapper.conf</span></td><td class="ctr"><span class="no"></span></td><td class="ctr"><span class="no"></span></td></tr><tr class="data row-la" data-kind="service" data-priv="1" data-text="service win-dev01.lab.internal jenkins jenkins lab\j.martin &quot;c:\program files\jenkins\jenkins.exe&quot;   running"><td><span class="badge k-svc">service</span></td><td>WIN-DEV01.lab.internal</td><td><span class="svc">Jenkins</span><br><span class="disp">Jenkins</span></td><td>RUNNING</td><td><span class="acc">LAB\j.martin</span> <span class="badge t-domain">domaine</span></td><td><span class="disp">—</span></td><td><span class="disp mono">&quot;C:\Program Files\Jenkins\jenkins.exe&quot;</span></td><td class="ctr"><span class="cross" title="Admin local">✗</span></td><td class="ctr"><span class="no"></span></td></tr><tr class="data row-da" data-kind="task" data-priv="1" data-text="task srv-backup.lab.internal rapport-hebdo \veeam lab\svc_veeam powershell.exe -file c:\scripts\veeam_report.ps1 -smtpserver smtp.lab.internal password highestavailable ready"><td><span class="badge k-task">tâche</span></td><td>SRV-BACKUP.lab.internal</td><td><span class="svc">Rapport-Hebdo</span><br><span class="disp">\Veeam</span></td><td>READY</td><td><span class="acc">LAB\svc_veeam</span> <span class="badge t-domain">domaine</span></td><td><span class="badge">Password</span> <span class="badge rl-high" title="Exécution élevée">élevé</span></td><td><span class="disp mono">powershell.exe -File C:\Scripts\veeam_report.ps1 -SmtpServer smtp.lab.internal</span></td><td class="ctr"><span class="cross" title="Admin local">✗</span></td><td class="ctr"><span class="cross-big" title="Admin de domaine">✗</span></td></tr><tr class="data row-da" data-kind="task" data-priv="1" data-text="task srv-dc01.lab.internal export-ad-users \exploitation lab\administrateur powershell.exe -noprofile -executionpolicy bypass -file \\lab.internal\netlogon\export_users.ps1 password highestavailable ready"><td><span class="badge k-task">tâche</span></td><td>SRV-DC01.lab.internal</td><td><span class="svc">Export-AD-Users</span><br><span class="disp">\Exploitation</span></td><td>READY</td><td><span class="acc">LAB\Administrateur</span> <span class="badge t-domain">domaine</span></td><td><span class="badge">Password</span> <span class="badge rl-high" title="Exécution élevée">élevé</span></td><td><span class="disp mono">powershell.exe -NoProfile -ExecutionPolicy Bypass -File \\lab.internal\NETLOGON\export_users.ps1</span></td><td class="ctr"><span class="cross" title="Admin local">✗</span></td><td class="ctr"><span class="cross-big" title="Admin de domaine">✗</span></td></tr><tr class="data row-la" data-kind="task" data-priv="1" data-text="task srv-monitor.lab.internal check-disques \exploitation srv-monitor\exploit cscript.exe //nologo c:\scripts\check_disk.vbs password leastprivilege running"><td><span class="badge k-task">tâche</span></td><td>SRV-MONITOR.lab.internal</td><td><span class="svc">Check-Disques</span><br><span class="disp">\Exploitation</span></td><td>RUNNING</td><td><span class="acc">SRV-MONITOR\exploit</span> <span class="badge t-local">local</span></td><td><span class="badge">Password</span> <span class="badge rl-low">limité</span></td><td><span class="disp mono">cscript.exe //nologo C:\Scripts\check_disk.vbs</span></td><td class="ctr"><span class="cross" title="Admin local">✗</span></td><td class="ctr"><span class="no"></span></td></tr><tr class="data" data-kind="task" data-priv="0" data-text="task srv-web01.lab.internal renouvellement-win-acme \certificats svc_pki@lab.internal c:\tools\win-acme\wacs.exe --renew --baseuri https://acme-v02.api.letsencrypt.org/ password highestavailable ready"><td><span class="badge k-task">tâche</span></td><td>SRV-WEB01.lab.internal</td><td><span class="svc">Renouvellement-win-acme</span><br><span class="disp">\Certificats</span></td><td>READY</td><td><span class="acc">svc_pki@lab.internal</span> <span class="badge t-domain">domaine</span></td><td><span class="badge">Password</span> <span class="badge rl-high" title="Exécution élevée">élevé</span></td><td><span class="disp mono">C:\Tools\win-acme\wacs.exe --renew --baseuri https://acme-v02.api.letsencrypt.org/</span></td><td class="ctr"><span class="no"></span></td><td class="ctr"><span class="no"></span></td></tr><tr class="data" data-kind="task" data-priv="0" data-text="task win-dev01.lab.internal nightly-build \dev lab\svc_build c:\tools\build\nightly.cmd --clean s4u highestavailable disabled"><td><span class="badge k-task">tâche</span></td><td>WIN-DEV01.lab.internal</td><td><span class="svc">Nightly-Build</span><br><span class="disp">\Dev</span></td><td>DISABLED</td><td><span class="acc">LAB\svc_build</span> <span class="badge t-domain">domaine</span></td><td><span class="badge">S4U</span> <span class="badge rl-high" title="Exécution élevée">élevé</span></td><td><span class="disp mono">C:\Tools\build\nightly.cmd --clean</span></td><td class="ctr"><span class="no"></span></td><td class="ctr"><span class="no"></span></td></tr><tr class="data row-la" data-kind="task" data-priv="1" data-text="task win-dev01.lab.internal jenkins-backup \ lab\j.martin robocopy c:\programdata\jenkins \\srv-filer\backup$\jenkins /mir /r:1 /w:5 interactivetoken leastprivilege ready"><td><span class="badge k-task">tâche</span></td><td>WIN-DEV01.lab.internal</td><td><span class="svc">Jenkins-Backup</span><br><span class="disp">\</span></td><td>READY</td><td><span class="acc">LAB\j.martin</span> <span class="badge t-domain">domaine</span></td><td><span class="badge">InteractiveToken</span> <span class="badge rl-low">limité</span></td><td><span class="disp mono">robocopy C:\ProgramData\Jenkins \\SRV-FILER\backup$\jenkins /MIR /R:1 /W:5</span></td><td class="ctr"><span class="cross" title="Admin local">✗</span></td><td class="ctr"><span class="no"></span></td></tr>
+      <tr id="emptyrow" style="display:none"><td colspan="9"></td></tr>
+    </tbody>
+  </table>
+  <h2>Avertissements (1)</h2><ul class="errors"><li><b>SRV-PRINT01.lab.internal</b> : tâches: rpc_s_access_denied</li></ul>
+  <h2>Hôtes en erreur (6)</h2><ul class="errors"><li><b>FAKE-PC</b> : services: [Errno Connection error (FAKE-PC:445)] [Errno -3] Temporary failure in name resolution ; tâches: [Errno Connection error (FAKE-PC:445)] [Errno -3] Temporary failure in name resolution</li><li><b>RBCD</b> : services: [Errno Connection error (RBCD:445)] [Errno -3] Temporary failure in name resolution ; tâches: [Errno Connection error (RBCD:445)] [Errno -3] Temporary failure in name resolution</li><li><b>WIN-BDD</b> : services: [Errno Connection error (WIN-BDD:445)] [Errno -3] Temporary failure in name resolution ; tâches: [Errno Connection error (WIN-BDD:445)] [Errno -3] Temporary failure in name resolution</li><li><b>SRV-FILER.lab.internal</b> : services: [Errno Connection error (SRV-FILER.lab.internal:445)] [Errno 113] No route to host ; tâches: [Errno Connection error (SRV-FILER.lab.internal:445)] [Errno 113] No route to host</li><li><b>SRV-HR01.lab.internal</b> : services: SCMR SessionError: code: 0x5 - ERROR_ACCESS_DENIED - Access is denied. ; tâches: rpc_s_access_denied</li><li><b>SRV-LEGACY.lab.internal</b> : services: [Errno Connection error (SRV-LEGACY.lab.internal:445)] timed out ; tâches: [Errno Connection error (SRV-LEGACY.lab.internal:445)] timed out</li></ul>
+  <div class="legend">
+    <p><span class="cross">✗</span> = membre direct du groupe <i>Administrateurs</i> local
+       &nbsp;&middot;&nbsp;
+       <span class="cross-big">✗</span> = admin de domaine (appartenance récursive)
+       &nbsp;&middot;&nbsp;
+       <span class="badge rl-high">élevé</span> = tâche RunLevel=HighestAvailable
+       &nbsp;&middot;&nbsp;
+       <span class="unknown">?</span> = indéterminé (AD/groupe local non interrogeable).</p>
+    <p>Astuce : une tâche dont l'« Exécution » indique <i>Password</i> stocke un mot de passe côté LSA secrets
+       (récupérable par un admin local) — combiné à un compte privilégié, c'est un vecteur d'élévation classique.</p>
+  </div>
+  <script>
+  var STATE = { kind: 'all' };
+  function qsa(s){ return Array.prototype.slice.call(document.querySelectorAll(s)); }
+  function apply(){
+    var q = document.getElementById('search').value.toLowerCase().trim();
+    var privOnly = document.getElementById('privonly').checked;
+    var shown = 0;
+    qsa('#tbl tbody tr.data').forEach(function(r){
+      var ok = true;
+      if (STATE.kind !== 'all' && r.getAttribute('data-kind') !== STATE.kind) ok = false;
+      if (ok && privOnly && r.getAttribute('data-priv') !== '1') ok = false;
+      if (ok && q && r.getAttribute('data-text').indexOf(q) < 0) ok = false;
+      r.style.display = ok ? '' : 'none';
+      if (ok) shown++;
+    });
+    var sh = document.getElementById('shown'); if (sh) sh.textContent = shown;
+    var empty = document.getElementById('emptyrow'); if (empty) empty.style.display = shown ? 'none' : '';
+  }
+  function setKind(k, btn){
+    STATE.kind = k;
+    qsa('.fbtn').forEach(function(b){ b.classList.remove('active'); });
+    if (btn) btn.classList.add('active');
+    apply();
+  }
+  document.addEventListener('DOMContentLoaded', function(){
+    qsa('.fbtn').forEach(function(b){
+      b.addEventListener('click', function(){ setKind(b.getAttribute('data-kind'), b); });
+    });
+    document.getElementById('search').addEventListener('input', apply);
+    document.getElementById('privonly').addEventListener('change', apply);
+    apply();
+  });
+</script>
+</body></html>
