@@ -180,8 +180,8 @@ conservée et un **avertissement** est remonté (console + rapport).
 ### Rapport HTML interactif
 
 - **Boutons** *Tout / Services / Tâches* pour n'afficher qu'un type de ligne ;
-- **Recherche live** (machine, compte, action, chemin…) : plusieurs mots = tous requis,
-  et `!mot` **exclut** les lignes qui contiennent `mot` (ex. `password !onedrive !edgeupdate`) ;
+- **Mots-clés** (machine, compte, action, chemin…) : autant de mots à afficher ou à
+  exclure (`!mot`) que voulu, détaillés ci-dessous ;
 - Case **« privilégiés uniquement »** pour ne montrer que les `✗` / `✘` ;
 - **Filtres par valeur** (afficher / exclure), détaillés ci-dessous ;
 - **Pagination** (200 lignes par page par défaut, réglable de 100 à 1000) et compteur de
@@ -189,6 +189,25 @@ conservée et un **avertissement** est remonté (console + rapport).
 - **Importer un CSV…** / **Enregistrer en HTML** (voir plus bas).
 
 Les lignes sont triées par type (services puis tâches), machine, puis chemin.
+
+#### Mots-clés
+
+Le champ de recherche filtre pendant la frappe ; **Entrée** transforme la saisie en
+pastilles et libère le champ pour ajouter d'autres mots :
+
+- plusieurs mots à la fois, séparés par un espace, une virgule ou un point-virgule
+  (`veeam jenkins`, `veeam, jenkins`) ;
+- `!mot` **exclut** les lignes qui contiennent `mot` (`!onedrive !edgeupdate`) ;
+- `"entre guillemets"` pour une expression contenant des espaces (`"sql server"`,
+  `!"program files"`).
+
+Chaque mot validé devient une pastille du groupe **Mots-clés** : verte `✓` (à afficher)
+ou rouge `✕` (exclu), avec le nombre de lignes qui le contiennent. Un clic sur une
+pastille verte l'exclut, un clic sur une pastille rouge la retire.
+
+Le sélecteur à droite du champ règle la façon dont les mots à afficher se combinent :
+**au moins un mot** (par défaut — `veeam` **ou** `jenkins`) ou **tous les mots**
+(`lab` **et** `password`). Un mot exclu écarte toujours la ligne, quel que soit ce réglage.
 
 #### Filtres afficher / exclure
 
@@ -210,13 +229,13 @@ Chaque pastille a trois états, que l'on parcourt en cliquant :
 3. **3ᵉ clic — retirer le filtre**.
 
 Dans un même groupe, les valeurs « afficher » se cumulent (`RUNNING` **ou** `READY`).
-Les groupes se combinent entre eux et avec la recherche, les boutons de type et la case
+Les groupes se combinent entre eux et avec les mots-clés, les boutons de type et la case
 « privilégiés » (**et**). Exemple : `local` affiché + `DISABLED` exclu + `Password`
 affiché = tâches sous compte local, non désactivées, avec mot de passe stocké.
 
-**Réinitialiser les filtres** remet tout à zéro (pastilles, recherche, type, case). Une
+**Réinitialiser les filtres** remet tout à zéro (pastilles, mots-clés, type, case). Une
 colonne qui compte plus de 12 valeurs distinctes ne propose que les 12 plus fréquentes :
-la recherche (`mot` / `!mot`) couvre le reste.
+les mots-clés (`mot` / `!mot`) couvrent le reste.
 
 Tout est en HTML/CSS/JS pur (aucune dépendance, aucun CDN) : le rapport s'ouvre
 directement depuis le système de fichiers, dans un navigateur récent avec JavaScript
@@ -252,7 +271,7 @@ Ces deux boutons existent dans **tous** les rapports, pas seulement dans le view
   s'agit d'un extrait et avec quels filtres il a été obtenu.
 
 On peut donc aussi se passer du CSV : ouvrir le rapport complet, filtrer (pastilles,
-recherche `!onedrive !edgeupdate`…), puis **Enregistrer la vue filtrée**.
+mots-clés `!onedrive !edgeupdate`…), puis **Enregistrer la vue filtrée**.
 
 Le fichier enregistré arrive dans le dossier de téléchargement du navigateur. Il porte
 le nom du CSV importé (`audit.csv` → `audit.html`, ou `audit-filtre.html` pour une vue

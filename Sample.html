@@ -25,10 +25,11 @@
   .fbtn:last-child { border-right:0; }
   .fbtn.active { background:#0969da; color:#fff; }
   .controls input[type=text] { padding:7px 10px; font-size:13px; border:1px solid #d0d7de; border-radius:8px; min-width:340px; }
+  .controls select { padding:6px 8px; font-size:13px; border:1px solid #d0d7de; border-radius:8px; background:#fff; color:#24292e; }
   .controls label { font-size:13px; color:#444; cursor:pointer; }
   .controls .shown { font-size:12px; color:#666; margin-left:auto; }
   .facets { display:flex; align-items:center; gap:6px 16px; flex-wrap:wrap; margin:-4px 0 14px; font-size:12px; color:#666; }
-  #facets { display:contents; }
+  #kw, #facets { display:contents; }
   .fgroup { display:inline-flex; align-items:center; gap:5px; flex-wrap:wrap; }
   .ftitle { color:#444; font-weight:600; }
   .fhint { margin-left:auto; color:#888; }
@@ -103,12 +104,17 @@
         <button type="button" class="fbtn" data-kind="service">Services (<span id="n-service">0</span>)</button>
         <button type="button" class="fbtn" data-kind="task">Tâches (<span id="n-task">0</span>)</button>
       </div>
-      <input type="text" id="search" placeholder="filtrer (machine, compte, action…) — !mot pour exclure"
-             title="Plusieurs mots : tous doivent être présents. Un mot précédé de « ! » exclut les lignes qui le contiennent.">
+      <input type="text" id="search" placeholder="mot-clé puis Entrée — !mot pour exclure"
+             title="Recherche dans la machine, le nom, le compte, l'action… Entrée ajoute le ou les mots saisis aux mots-clés (séparés par un espace ou une virgule). Un mot précédé de « ! » exclut les lignes qui le contiennent. &quot;Entre guillemets&quot; : expression contenant des espaces.">
+      <select id="kwmode" title="Avec plusieurs mots-clés à afficher : garder les lignes qui en contiennent au moins un, ou seulement celles qui les contiennent tous">
+        <option value="any">au moins un mot</option>
+        <option value="all">tous les mots</option>
+      </select>
       <label><input type="checkbox" id="privonly"> privilégiés uniquement (✗/✘)</label>
       <span class="shown"><b id="shown">0</b> ligne(s)<span id="shown-of"></span></span>
     </div>
     <div class="facets" id="facet-row" hidden>
+      <span id="kw"></span>
       <span id="facets"></span>
       <button type="button" class="chip" id="btn-reset" hidden>Réinitialiser les filtres</button>
       <span class="fhint">clic : afficher uniquement · 2<sup>e</sup> clic : exclure · 3<sup>e</sup> clic : retirer</span>
@@ -179,6 +185,7 @@
   var HAY = [];                      // texte de recherche en minuscules, aligné sur ROWS
   var VIEW = [];                     // index des lignes qui passent les filtres
   var FACETS = [];                   // filtres par valeur : [{ title, items: [{ label, count, test, mode }] }]
+  var KW = [];                       // mots-clés validés : [{ text, count, mode }], mode 1 = afficher, -1 = exclure
   var META = {};
   var UI = { kind: 'all', page: 0, size: 200 };
 
@@ -286,6 +293,8 @@
     UI.kind = 'all';
     UI.page = 0;
     el('search').value = '';
+    KW = [];
+    drawKeywords();
     el('privonly').checked = false;
     setActiveKind();
     el('drop').hidden = true;
@@ -384,9 +393,64 @@
     return true;
   }
 
+  // ---- Mots-clés (afficher / exclure) ----------------------------------------
+
+  // Découpe une saisie en mots-clés : séparés par espace, virgule ou point-virgule ;
+  // "entre guillemets" pour garder les espaces ; « ! » devant pour exclure.
+  function parseKeywords(text) {
+    var out = [], re = /(!?)"([^"]*)"?|[^\s,;]+/g, m, t, neg;
+    while ((m = re.exec(text))) {
+      if (m[2] != null) { t = m[2]; neg = !!m[1]; }
+      else { t = m[0]; neg = t.charAt(0) === '!'; if (neg) t = t.slice(1); }
+      t = t.trim().toLowerCase();
+      if (t) out.push({ text: t, mode: neg ? -1 : 1 });
+    }
+    return out;
+  }
+
+  // Mots-clés effectifs : les pastilles, plus la saisie en cours (pas encore validée par
+  // Entrée). Les mots à afficher se cumulent (OU) ou sont tous exigés (ET) selon "kwmode" ;
+  // un mot exclu écarte toujours la ligne.
+  function keywords() {
+    var inc = [], exc = [];
+    KW.concat(parseKeywords(el('search').value)).forEach(function (k) {
+      var list = k.mode === 1 ? inc : exc;
+      if (list.indexOf(k.text) < 0) list.push(k.text);
+    });
+    return { inc: inc, exc: exc, all: el('kwmode').value === 'all' };
+  }
+
+  function kwTitle(k) {
+    return k.mode === 1 ? 'Les lignes contenant « ' + k.text + ' » sont affichées — clic : les exclure'
+                        : 'Les lignes contenant « ' + k.text + ' » sont exclues — clic : retirer ce mot-clé';
+  }
+
+  function drawKeywords() {
+    el('kw').innerHTML = !KW.length ? '' : '<span class="fgroup"><span class="ftitle">Mots-clés</span>' +
+      KW.map(function (k, i) {
+        return '<button type="button" class="chip ' + (k.mode === 1 ? 'inc' : 'exc') + '" data-k="' + i +
+          '" title="' + esc(kwTitle(k)) + '">' + esc(k.text) + ' <span class="cnt">' + fmt(k.count) + '</span></button>';
+      }).join('') + '</span>';
+    el('facet-row').hidden = !FACETS.length && !KW.length;
+  }
+
+  // Entrée : chaque mot saisi devient une pastille (ou change le mode de celle qui existe déjà).
+  function commitSearch() {
+    parseKeywords(el('search').value).forEach(function (k) {
+      var same = KW.filter(function (o) { return o.text === k.text; })[0];
+      if (same) { same.mode = k.mode; return; }
+      k.count = HAY.filter(function (h) { return h.indexOf(k.text) >= 0; }).length;
+      KW.push(k);
+    });
+    el('search').value = '';
+    drawKeywords();
+    refresh();
+  }
+
   // Résumé des filtres actifs, repris dans les rapports « vue filtrée ».
   function describeFilters() {
-    var parts = [], q = el('search').value.trim();
+    var parts = [], kw = keywords();
+    function quoted(list) { return list.map(function (t) { return '« ' + t + ' »'; }); }
     if (UI.kind !== 'all') parts.push(UI.kind === 'task' ? 'tâches' : 'services');
     if (el('privonly').checked) parts.push('privilégiés');
     FACETS.forEach(function (g) {
@@ -394,17 +458,14 @@
         if (it.mode) parts.push((it.mode === 1 ? '' : 'sauf ') + g.title.toLowerCase() + ' ' + it.label);
       });
     });
-    if (q) parts.push('recherche « ' + q + ' »');
+    if (kw.inc.length) parts.push('contient ' + quoted(kw.inc).join(kw.all ? ' et ' : ' ou '));
+    if (kw.exc.length) parts.push('sans ' + quoted(kw.exc).join(' ni '));
     return parts.join(', ');
   }
 
   // Recalcule VIEW à partir des filtres puis réaffiche la première page.
   function refresh() {
-    var inc = [], exc = [];
-    el('search').value.toLowerCase().split(/\s+/).forEach(function (t) {
-      if (t.charAt(0) === '!') { if (t.length > 1) exc.push(t.slice(1)); }
-      else if (t) inc.push(t);
-    });
+    var kw = keywords(), inc = kw.inc, exc = kw.exc;
     var priv = el('privonly').checked, kind = UI.kind, facets = activeFacets(), view = [], i, j, r, h, ok;
     el('btn-reset').hidden = !(facets.length || inc.length || exc.length || priv || kind !== 'all');
     for (i = 0; i < ROWS.length; i++) {
@@ -414,8 +475,11 @@
       if (facets.length && !passFacets(r, facets)) continue;
       h = HAY[i];
       ok = true;
-      for (j = 0; ok && j < inc.length; j++) ok = h.indexOf(inc[j]) >= 0;
       for (j = 0; ok && j < exc.length; j++) ok = h.indexOf(exc[j]) < 0;
+      if (ok && inc.length) {
+        // « tous les mots » : arrêt au premier mot absent ; « au moins un » : au premier présent.
+        for (j = 0, ok = kw.all; ok === kw.all && j < inc.length; j++) ok = h.indexOf(inc[j]) >= 0;
+      }
       if (ok) view.push(i);
     }
     VIEW = view;
@@ -614,6 +678,22 @@
     clearTimeout(searchTimer);
     searchTimer = setTimeout(refresh, 150);
   });
+  el('search').addEventListener('keydown', function (e) {
+    if (e.key !== 'Enter') return;
+    clearTimeout(searchTimer);
+    commitSearch();
+  });
+  el('kwmode').addEventListener('change', refresh);
+  // Pastille de mot-clé : afficher -> exclure -> retirée.
+  el('kw').addEventListener('click', function (e) {
+    var chip = e.target.closest('.chip'), i;
+    if (!chip) return;
+    i = +chip.getAttribute('data-k');
+    if (KW[i].mode === 1) KW[i].mode = -1;
+    else KW.splice(i, 1);
+    drawKeywords();
+    refresh();
+  });
   el('privonly').addEventListener('change', refresh);
   Array.prototype.forEach.call(document.querySelectorAll('.fbtn'), function (b) {
     b.addEventListener('click', function () {
@@ -645,6 +725,8 @@
     UI.kind = 'all';
     setActiveKind();
     el('search').value = '';
+    KW = [];
+    drawKeywords();
     el('privonly').checked = false;
     refresh();
   });
